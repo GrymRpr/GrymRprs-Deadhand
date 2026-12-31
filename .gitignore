@@ -1,5 +1,4 @@
 # Runtime junk the script makes on each machine -- not for the repo
-TelemetryAIO.log
-TelemetryAIO.state.json
+GrymDeadhand.log
+GrymDeadhand.json
 *.log
-*.state.json

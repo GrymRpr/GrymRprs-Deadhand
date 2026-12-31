@@ -38,7 +38,7 @@ again.
 ## Why it's safe to run
 
 It writes down how every service was set **before** it touched anything
-(`TelemetryAIO.state.json`), so RESTORE/ON put each one back to its real
+(`GrymDeadhand.json`), so RESTORE/ON put each one back to its real
 setting — not some guess. The `hosts` changes live inside a clearly marked
 block, so removing them is surgical and nothing else in your `hosts` file
 gets bumped.
@@ -54,7 +54,7 @@ Right-click the script → **Run with PowerShell** (it'll ask for admin itself),
 or from an admin PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\TelemetryAIO.ps1
+powershell -ExecutionPolicy Bypass -File .\GrymDeadhand.ps1
 ```
 
 You get a menu:
@@ -65,6 +65,8 @@ You get a menu:
  3) Windows Update : OFF
  4) Windows Update : ON
  5) Status
+ 6) Defender       : PAUSE   (needs Tamper Protection off first)
+ 7) Defender       : RESTORE
  9) Dry-run        : flip look-don't-touch on/off
  0) Exit
 ```
@@ -77,15 +79,15 @@ real.
 ### Command line (no menu)
 
 ```powershell
-.\TelemetryAIO.ps1 -Action status
-.\TelemetryAIO.ps1 -Action telemetry-off
-.\TelemetryAIO.ps1 -Action update-off
-.\TelemetryAIO.ps1 -Action update-on
+.\GrymDeadhand.ps1 -Action status
+.\GrymDeadhand.ps1 -Action telemetry-off
+.\GrymDeadhand.ps1 -Action update-off
+.\GrymDeadhand.ps1 -Action update-on
 ```
 
 Add `-DryRun` to any of those to preview instead of apply.
 
-Every run logs to `TelemetryAIO.log` right next to the script, so there's
+Every run logs to `GrymDeadhand.log` right next to the script, so there's
 always a paper trail.
 
 ---
@@ -122,3 +124,9 @@ Turning Update off means **you** decide when to patch, so don't forget to.
 MIT — free to use, change, and share. Take it apart, figure it out, pass it
 around; just keep the copyright line. Free, because folks shouldn't pay for a
 hobby. See `LICENSE`.
+
+## Buy me a coffee
+
+Deadhand's free and staying that way. If it saved you a headache and you feel
+like tossin' somethin' in the hat, much obliged:
+[buymeacoffee.com/GrymsArchive](https://buymeacoffee.com/GrymsArchive)

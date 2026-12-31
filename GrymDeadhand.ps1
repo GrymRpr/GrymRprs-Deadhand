@@ -8,7 +8,7 @@
 #  case the joint before you pull anything.
 #
 #  Run it as the big cheese (admin). It'll ask for the badge itself if you
-#  forget. Everything it does lands in TelemetryAIO.log so there's a paper
+#  forget. Everything it does lands in GrymDeadhand.log so there's a paper
 #  trail. Can you dig it.
 # ============================================================================
 
@@ -36,11 +36,11 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 
 # --- Where we stash our stuff. Log for the record, state file so we can undo. -
 $ScriptRoot    = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$LogFile       = Join-Path $ScriptRoot 'TelemetryAIO.log'
-$StateFile     = Join-Path $ScriptRoot 'TelemetryAIO.state.json'
+$LogFile       = Join-Path $ScriptRoot 'GrymDeadhand.log'
+$StateFile     = Join-Path $ScriptRoot 'GrymDeadhand.json'
 $HostsPath     = Join-Path $env:WinDir 'System32\drivers\etc\hosts'
-$HostsBegin    = '# === TelemetryAIO BEGIN (managed block - do not edit) ==='
-$HostsEnd      = '# === TelemetryAIO END ==='
+$HostsBegin    = '# === GrymRprs Deadhand BEGIN (managed block - do not edit) ==='
+$HostsEnd      = '# === GrymRprs Deadhand END ==='
 $script:DryRun = [bool]$DryRun
 
 Start-Transcript -Path $LogFile -Append | Out-Null

@@ -119,5 +119,6 @@ Turning Update off means **you** decide when to patch, so don't forget to.
 
 ## License
 
-The Unlicense — public domain. Take it apart, figure it out, share it around.
-Free, because folks shouldn't pay for a hobby. See `LICENSE`.
+MIT — free to use, change, and share. Take it apart, figure it out, pass it
+around; just keep the copyright line. Free, because folks shouldn't pay for a
+hobby. See `LICENSE`.

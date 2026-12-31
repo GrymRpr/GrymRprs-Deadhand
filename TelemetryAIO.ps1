@@ -13,7 +13,7 @@
 # ============================================================================
 
 param(
-    [ValidateSet('menu','telemetry-off','telemetry-on','update-off','update-on','status')]
+    [ValidateSet('menu','telemetry-off','telemetry-on','update-off','update-on','defender-off','defender-on','status')]
     [string]$Action = 'menu',
     # Look, don't touch. Shows you what it WOULD pull without pullin' it.
     [switch]$DryRun
@@ -76,6 +76,14 @@ $UpdateTasks = @(
     '\Microsoft\Windows\UpdateOrchestrator\USO_UxBroker',
     '\Microsoft\Windows\WaaSMedic\PerformRemediation',
     '\Microsoft\Windows\WindowsUpdate\Scheduled Start'
+)
+
+# Defender's housekeepin' tasks -- we quiet these when we pause the watchdog.
+$DefenderTasks = @(
+    '\Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance',
+    '\Microsoft\Windows\Windows Defender\Windows Defender Cleanup',
+    '\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan',
+    '\Microsoft\Windows\Windows Defender\Windows Defender Verification'
 )
 
 # Addresses the snitches dial out to. We point 'em all at 0.0.0.0 -- a dead
@@ -326,6 +334,59 @@ function Invoke-UpdateOn {
     Write-Host $(if($script:DryRun){"That's the preview. Nothin' moved."}else{"Update's on. Grab your patches, then flip it OFF again when you're done."})
 }
 
+# --- Defender. Big caveat: Tamper Protection is the bouncer at the door. -----
+#     While it's ON, Windows swats away any script tryin' to switch Defender
+#     off -- that's on purpose, it's what keeps crud from killin' your AV. The
+#     ONLY way past it is you, by hand, in Windows Security. We don't climb
+#     over it; we just do the supported stuff and tell you straight what stuck.
+function Get-DefenderStatus {
+    try { return Get-MpComputerStatus -ErrorAction Stop } catch { return $null }
+}
+
+# Pause the watchdog (real-time off + quiet its scan tasks).
+function Invoke-DefenderPause {
+    Write-Host "`n[ Defender : PAUSE ]$(if($script:DryRun){'  (look, don''t touch)'})"
+    $st = Get-DefenderStatus
+    if ($null -eq $st) { Write-Host "  Defender : can't read it (maybe another AV's runnin' the show). Skippin'."; return }
+    if ($st.IsTamperProtected) {
+        # The bouncer's awake. Warn 'em -- the switch won't take till it's off.
+        Write-Host "  HEADS UP : Tamper Protection is ON. Windows will swat this away."
+        Write-Host "             Flip it off by hand first: Windows Security >"
+        Write-Host "             Virus and threat protection > Manage settings >"
+        Write-Host "             Tamper Protection = Off. Then run this again."
+    }
+    if ($script:DryRun) {
+        Write-Host "  [look] WOULD switch real-time protection off and quiet Defender's scan tasks"
+        return
+    }
+    try {
+        Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop
+        Write-Host "  Defender : real-time protection off"
+    } catch {
+        # This is almost always the bouncer sayin' no.
+        Write-Host "  Defender : Windows blocked it (Tamper Protection). Real-time's untouched."
+    }
+    foreach ($t in $DefenderTasks) { Set-TaskState $t $false }
+    Write-Host $(if($script:DryRun){"That's the preview. Nothin' moved."}else{"Paused as far as Windows lets a script go. Hit Status to see what actually stuck."})
+}
+
+# Wake the watchdog back up.
+function Invoke-DefenderRestore {
+    Write-Host "`n[ Defender : RESTORE ]$(if($script:DryRun){'  (look, don''t touch)'})"
+    if ($script:DryRun) {
+        Write-Host "  [look] WOULD switch real-time protection back on and wake Defender's scan tasks"
+        return
+    }
+    try {
+        Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop
+        Write-Host "  Defender : real-time protection on"
+    } catch {
+        Write-Host "  Defender : couldn't flip it back by script -- switch it on in Windows Security to be sure."
+    }
+    foreach ($t in $DefenderTasks) { Set-TaskState $t $true }
+    Write-Host $(if($script:DryRun){"That's the preview. Nothin' moved."}else{"Defender's back on. Give it a sec, or reboot, to fully re-arm."})
+}
+
 # --- Just the facts. What's the joint look like right now. -------------------
 function Show-Status {
     Write-Host "`n[ Status -- how things sit right now ]"
@@ -343,6 +404,14 @@ function Show-Status {
     Write-Host ("Policy NoAutoUpdate:   {0}" -f ($(if ($null -ne $uv) { $uv } else { 'not set' })))
     $hostsHas = (Test-Path $HostsPath) -and ((Get-Content $HostsPath) -contains $HostsBegin)
     Write-Host ("Hosts sinkhole block:  {0}" -f ($(if ($hostsHas) { 'in place' } else { 'not there' })))
+    $st = Get-DefenderStatus
+    if ($null -ne $st) {
+        Write-Host ("Defender real-time:    {0}" -f ($(if ($st.RealTimeProtectionEnabled) { 'ON' } else { 'OFF' })))
+        Write-Host ("Defender antivirus:    {0}" -f ($(if ($st.AntivirusEnabled) { 'ON' } else { 'OFF' })))
+        Write-Host ("Tamper Protection:     {0}" -f ($(if ($st.IsTamperProtected) { 'ON (blocks script changes)' } else { 'off' })))
+    } else {
+        Write-Host  "Defender:              status unavailable"
+    }
 }
 
 # --- Say who we are. Shows at startup, every time. ---------------------------
@@ -370,6 +439,8 @@ function Show-Menu {
         Write-Host " 3) Windows Update : OFF     (sticky -- Medic handled)"
         Write-Host " 4) Windows Update : ON      (to grab patches)"
         Write-Host " 5) Status         : what's the score right now"
+        Write-Host " 6) Defender       : PAUSE   (needs Tamper Protection off first)"
+        Write-Host " 7) Defender       : RESTORE"
         Write-Host " 9) Dry-run        : flip look-don't-touch on/off"
         Write-Host " 0) Exit"
         Write-Host "----------------------------------------------"
@@ -380,6 +451,8 @@ function Show-Menu {
             '3' { Invoke-UpdateOff }
             '4' { Invoke-UpdateOn }
             '5' { Show-Status }
+            '6' { Invoke-DefenderPause }
+            '7' { Invoke-DefenderRestore }
             '9' { $script:DryRun = -not $script:DryRun; Write-Host "Dry-run is now $(if($script:DryRun){'ON -- look, don''t touch'}else{'OFF -- the real deal'})." }
             '0' { return }
             default { Write-Host "That ain't on the menu, chief." }
@@ -395,6 +468,8 @@ switch ($Action) {
     'update-off'    { Invoke-UpdateOff }
     'update-on'     { Invoke-UpdateOn }
     'status'        { Show-Status }
+    'defender-off'  { Invoke-DefenderPause }
+    'defender-on'   { Invoke-DefenderRestore }
     default         { Show-Menu }
 }
 
